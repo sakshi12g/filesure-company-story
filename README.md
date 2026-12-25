@@ -1,4 +1,4 @@
-# FileSure Take-Home: A Company's Story
+# FileSure: A Company's Story
 
 An interactive, single-page web app that turns raw corporate filings JSON into a clear, readable story for CAs, lawyers, and business owners—while automatically catching and explaining hidden data quality issues.
 
