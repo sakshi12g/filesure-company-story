@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Story | FileSure Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .timeline-line::before {
+      content: '';
+      position: absolute;
+      left: 15px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0">
+          FS
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-slate-900 truncate">FileSure</div>
+          <div class="text-xs text-slate-500 hidden sm:block">Company Story Engine</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="toggleTesterBtn"
+          class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+          Test / Load JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible JSON Tester & Edge-Case Drawer -->
+  <section id="testerDrawer" class="hidden border-b border-slate-200 bg-slate-100/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Custom JSON Input & Edge-Case Tester</h2>
+          <p class="text-xs text-slate-600">Paste any filings JSON, upload a file, or try a preset to verify empty, invalid, or very long inputs.</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="loadPreset('default')" class="text-xs px-2.5 py-1 rounded bg-slate-900 text-white hover:bg-slate-800">Default Data</button>
+          <button onclick="loadPreset('empty')" class="text-xs px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50">Empty</button>
+          <button onclick="loadPreset('invalid')" class="text-xs px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50">Malformed JSON</button>
+          <button onclick="loadPreset('large')" class="text-xs px-2.5 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50">Stress Test (500 rows)</button>
+        </div>
+      </div>
+      <textarea id="jsonInput" rows="5"
+        class="w-full font-mono text-xs p-3 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+        placeholder='{"company": "...", "filings": [...]}'></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="text-xs font-medium text-slate-700 cursor-pointer hover:underline">
+          <input type="file" id="fileUpload" accept=".json,application/json" class="hidden" />
+          Upload a .json file
+        </label>
+        <div class="flex gap-2">
+          <button onclick="applyCustomJson()" class="text-xs font-semibold px-4 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+            Analyze JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Error / Empty State Container -->
+    <div id="stateBanner" class="hidden card p-6 text-center space-y-3">
+      <div id="stateIcon" class="w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl"></div>
+      <h2 id="stateTitle" class="text-lg font-semibold text-slate-900"></h2>
+      <p id="stateMessage" class="text-sm text-slate-600 max-w-lg mx-auto"></p>
+      <button onclick="loadPreset('default')" class="text-sm font-medium px-4 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+        Restore Tarangini Packaging Data
+      </button>
+    </div>
+
+    <!-- Dashboard Wrapper -->
+    <div id="dashboard" class="space-y-6">
+
+      <!-- Executive Header -->
+      <section class="card p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div class="space-y-2 max-w-3xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="badge bg-slate-100 text-slate-700">Private Limited Company</span>
+              <span id="incorporatedBadge" class="badge bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+              <span id="syntheticNote" class="badge bg-amber-50 text-amber-800 border border-amber-200 hidden">Sample / Fictional Data</span>
+            </div>
+            <h1 id="companyName" class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 break-words"></h1>
+            <p id="executiveStory" class="text-sm sm:text-base text-slate-600 leading-relaxed"></p>
+          </div>
+          <div class="shrink-0 flex flex-col gap-2 bg-slate-50 border border-slate-200 rounded-xl p-4 min-w-[230px]">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Current Snapshot</div>
+            <div class="text-xs text-slate-600 space-y-1.5">
+              <div><span class="font-medium text-slate-900">Active Directors:</span> <span id="activeDirectors">—</span></div>
+              <div><span class="font-medium text-slate-900">Shareholders:</span> <span id="latestShareholders">—</span></div>
+              <div><span class="font-medium text-slate-900">Initial Capital:</span> <span id="initialCapital">—</span></div>
+              <div><span class="font-medium text-slate-900">Raw Filings Parsed:</span> <span id="totalFilings">—</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Row -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="card p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-500">Latest Revenue</div>
+          <div id="kpiRevenue" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">—</div>
+          <div id="kpiRevenueSub" class="text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="card p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-500">Latest Net Profit</div>
+          <div id="kpiProfit" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">—</div>
+          <div id="kpiProfitSub" class="text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="card p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-500">Net Profit Margin</div>
+          <div id="kpiMargin" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">—</div>
+          <div id="kpiMarginSub" class="text-xs text-slate-500 mt-1">—</div>
+        </div>
+        <div class="card p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-500">Data Issues Flagged</div>
+          <div id="kpiIssues" class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">—</div>
+          <div class="text-xs text-slate-500 mt-1">Auto-detected from raw JSON</div>
+        </div>
+      </section>
+
+      <!-- Chart Card -->
+      <section class="card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-slate-900">Revenue &amp; Profit Over Time</h2>
+            <p class="text-xs text-slate-500">Normalized across rupees, lakhs, and crores. Gaps indicate missing annual filings.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Unit Toggle -->
+            <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-xs font-medium">
+              <button id="unitLakhsBtn" onclick="setDisplayUnit('lakhs')" class="px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900">₹ Lakhs</button>
+              <button id="unitCroresBtn" onclick="setDisplayUnit('crores')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">₹ Crores</button>
+            </div>
+            <!-- Fix Typo Toggle -->
+            <label id="typoToggleWrap" class="hidden inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg cursor-pointer">
+              <input type="checkbox" id="fixTypoToggle" checked onchange="renderAll()" class="rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
+              <span>Treat FY 2023-24 as Crores</span>
+            </label>
+          </div>
+        </div>
+        <div class="relative w-full h-[290px] sm:h-[340px]">
+          <canvas id="financialChart"></canvas>
+        </div>
+        <p id="chartCaption" class="text-xs text-slate-500"></p>
+      </section>
+
+      <!-- Two-Column Grid: Data Quality + Year-by-Year Timeline -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Data Quality Panel -->
+        <section class="lg:col-span-5 card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold text-slate-900">Data Quality Audit</h2>
+              <p class="text-xs text-slate-500">Problems found in the raw filings &amp; how we handled them</p>
+            </div>
+            <span id="issueCountBadge" class="badge bg-amber-100 text-amber-800"></span>
+          </div>
+          <div id="issuesList" class="space-y-3"></div>
+        </section>
+
+        <!-- Timeline Panel -->
+        <section class="lg:col-span-7 card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-semibold text-slate-900">Year-by-Year Story</h2>
+              <p class="text-xs text-slate-500">Every major corporate milestone and financial year in order</p>
+            </div>
+            <button id="toggleRawTableBtn" onclick="toggleRawTable()"
+              class="text-xs font-medium text-slate-700 border border-slate-300 px-2.5 py-1 rounded-lg hover:bg-slate-50">
+              Show Raw Table
+            </button>
+          </div>
+          <div id="timelineContainer" class="relative timeline-line space-y-4 pl-9"></div>
+
+          <!-- Optional Collapsible Raw Table -->
+          <div id="rawTableWrap" class="hidden pt-4 border-t border-slate-200">
+            <div class="overflow-x-auto max-h-[380px] overflow-y-auto rounded-lg border border-slate-200">
+              <table class="min-w-full text-left text-xs">
+                <thead class="bg-slate-50 sticky top-0 text-slate-600 font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2">ID</th>
+                    <th class="px-3 py-2">Form</th>
+                    <th class="px-3 py-2">Filed</th>
+                    <th class="px-3 py-2">FY</th>
+                    <th class="px-3 py-2">Details</th>
+                  </tr>
+                </thead>
+                <tbody id="rawTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <p id="rawTableNote" class="text-[11px] text-slate-500 mt-1.5"></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-400">
+    Built for FileSure Take-Home Project • Clean client-side parsing with automatic anomaly detection
+  </footer>
+
+  <script>
+    // --- Default Dataset (Tarangini Packaging Private Limited) ---
+    const DEFAULT_DATA = {
+      note: "This company and every figure are made up.",
+      company: "Tarangini Packaging Private Limited",
+      filings: [
+        { id: "S1001", form: "Incorporation", filed: "2016-07-11", financial_year: null, directors: ["Meera Joshi", "Arvind Rao"], capital_inr: 100000 },
+        { id: "S1014", form: "Accounts", filed: "2017-10-28", financial_year: "2016-17", unit: "rupees", revenue: 1840000, profit: -310000 },
+        { id: "S1015", form: "Annual return", filed: "2017-11-26", financial_year: "2016-17", shareholders: 2 },
+        { id: "S1042", form: "Accounts", filed: "2018-10-30", financial_year: "2017-18", unit: "lakhs", revenue: 96.4, profit: 4.1 },
+        { id: "S1043", form: "Annual return", filed: "2018-11-29", financial_year: "2017-18", shareholders: 2 },
+        { id: "S1077", form: "Share allotment", filed: "2019-02-15", financial_year: null, shares: 15000, raised_inr: 4500000 },
+        { id: "S1081", form: "Accounts", filed: "29/10/2019", financial_year: "2018-19", unit: "lakhs", revenue: 214.7, profit: 18.2 },
+        { id: "S1081", form: "Accounts", filed: "2019-10-29", financial_year: "2018-19", unit: "lakhs", revenue: 214.7, profit: 18.2 },
+        { id: "S1102", form: "Loan registered", filed: "2020-01-20", financial_year: null, lender: "Sample Bank", amount_inr: 12000000 },
+        { id: "S1129", form: "Accounts", filed: "2021-01-12", financial_year: "2019-20", unit: "lakhs", revenue: 198.3, profit: -22.6 },
+        { id: "S1130", form: "Director left", filed: "2020-12-02", financial_year: null, name: "Arvind Rao" },
+        { id: "S1131", form: "Director joined", filed: "2020-12-02", financial_year: null, name: "Farah Khan" },
+        { id: "S1166", form: "Accounts", filed: "2022-10-27", financial_year: "2021-22", unit: "lakhs", revenue: 402.9, profit: 31.5 },
+        { id: "S1171", form: "Accounts", filed: "2022-12-15", financial_year: "2021-22", unit: "lakhs", revenue: 412.9, profit: 29.8, note: "Revised" },
+        { id: "S1190", form: "Loan repaid", filed: "2019-06-30", financial_year: null, lender: "Sample Bank", amount_inr: 12000000 },
+        { id: "S1204", form: "Accounts", filed: "2023-10-29", financial_year: "2022-23", unit: "crores", revenue: 6.38, profit: 0.54 },
+        { id: "S1205", form: "Annual return", filed: "2023-11-28", financial_year: "2022-23", shareholders: 5 },
+        { id: "S1239", form: "Accounts", filed: "2024-10-30", financial_year: "2023-24", unit: "lakhs", revenue: 8.91, profit: 0.77 },
+        { id: "S1266", form: "Accounts", filed: "2025-10-30", financial_year: "2024-25", unit: "lakhs", revenue: 1124.6, profit: 102.3 }
+      ]
+    };
+
+    let currentData = structuredClone(DEFAULT_DATA);
+    let displayUnit = 'lakhs'; // 'lakhs' | 'crores'
+    let chartInstance = null;
+
+    // --- Helpers ---
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseDateToISO(raw) {
+      if (!raw || typeof raw !== 'string') return { iso: null, formatChanged: false };
+      const s = raw.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { iso: s, formatChanged: false };
+      const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (dmy) {
+        const [, d, m, y] = dmy;
+        return { iso: `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`, formatChanged: true };
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed)) {
+        return { iso: parsed.toISOString().slice(0, 10), formatChanged: true };
+      }
+      return { iso: null, formatChanged: false };
+    }
+
+    function toINR(amount, unit) {
+      if (typeof amount !== 'number' || isNaN(amount)) return null;
+      const u = String(unit || 'rupees').toLowerCase();
+      if (u === 'crores' || u === 'crore' || u === 'cr') return amount * 1e7;
+      if (u === 'lakhs' || u === 'lakh' || u === 'l') return amount * 1e5;
+      return amount;
+    }
+
+    function formatINR(inr, unit = displayUnit, includeSign = false) {
+      if (inr === null || inr === undefined || isNaN(inr)) return '—';
+      const sign = inr < 0 ? '-' : (includeSign && inr > 0 ? '+' : '');
+      const abs = Math.abs(inr);
+      if (unit === 'crores') return `${sign}₹${(abs / 1e7).toFixed(2)} Cr`;
+      return `${sign}₹${(abs / 1e5).toFixed(abs >= 1e7 ? 1 : 2)} L`;
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return 'Unknown date';
+      const [y, m, d] = iso.split('-');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1] || m} ${y}`;
+    }
+
+    function fyStartYear(fy) {
+      const m = String(fy || '').match(/^(\d{4})/);
+      return m ? parseInt(m[1], 10) : null;
+    }
+
+    // --- Core Analysis Engine ---
+    function analyzeFilings(rawData, fixSuspectedUnitTypo) {
+      const filings = Array.isArray(rawData.filings) ? rawData.filings : [];
+      const issues = [];
+      const seenIds = new Map();
+      const deduped = [];
+      const mixedUnitsFound = new Set();
+
+      // 1. Normalize dates & deduplicate by ID
+      filings.forEach((f) => {
+        if (!f || typeof f !== 'object') return;
+        const { iso, formatChanged } = parseDateToISO(f.filed);
+        if (formatChanged) {
+          issues.push({
+            severity: 'info',
+            id: f.id || 'N/A',
+            title: 'Inconsistent date format',
+            detail: `Filed date "${f.filed}" used DD/MM/YYYY instead of ISO YYYY-MM-DD.`,
+            handled: `Standardized internally to ${iso}.`
+          });
+        }
+
+        if (f.unit) mixedUnitsFound.add(String(f.unit).toLowerCase());
+
+        if (f.id && seenIds.has(f.id)) {
+          issues.push({
+            severity: 'warning',
+            id: f.id,
+            title: 'Duplicate filing removed',
+            detail: `Form "${f.form}" (${f.financial_year || iso || 'N/A'}) appeared more than once with the same ID.`,
+            handled: 'Kept one canonical record so charts and counts are not double-counted.'
+          });
+          return;
+        }
+        if (f.id) seenIds.set(f.id, true);
+        deduped.push({ ...f, filed_iso: iso || f.filed || '9999-12-31' });
+      });
+
+      // 2. Mixed units check
+      if (mixedUnitsFound.size > 1) {
+        issues.push({
+          severity: 'info',
+          id: 'Multiple',
+          title: 'Mixed monetary units across filings',
+          detail: `Accounts filings switch between ${Array.from(mixedUnitsFound).join(', ')}.`,
+          handled: 'Converted every amount to INR internally before calculating totals, margins, and chart values.'
+        });
+      }
+
+      // 3. Loan date chronology check
+      const loansReg = {};
+      deduped.forEach(f => {
+        if (f.form === 'Loan registered') loansReg[f.lender || 'default'] = f;
+      });
+      deduped.forEach(f => {
+        if (f.form === 'Loan repaid') {
+          const reg = loansReg[f.lender || 'default'];
+          if (reg && reg.filed_iso && f.filed_iso && f.filed_iso < reg.filed_iso) {
+            issues.push({
+              severity: 'critical',
+              id: f.id,
+              title: 'Impossible loan repayment date',
+              detail: `Loan repaid (${formatShortDate(f.filed_iso)}) is dated before the loan was registered (${reg.id}, ${formatShortDate(reg.filed_iso)}).`,
+              handled: 'Flagged as a likely year typo in the source filing and kept visible with a warning on the timeline.'
+            });
+          }
+        }
+      });
+
+      // 4. Group Accounts by FY & handle Revisions
+      const accountsByFY = {};
+      deduped.filter(f => f.form === 'Accounts' && f.financial_year).forEach(f => {
+        const fy = f.financial_year;
+        if (!accountsByFY[fy]) accountsByFY[fy] = [];
+        accountsByFY[fy].push(f);
+      });
+
+      const resolvedAccounts = {};
+      Object.entries(accountsByFY).forEach(([fy, list]) => {
+        list.sort((a, b) => a.filed_iso.localeCompare(b.filed_iso));
+        if (list.length > 1) {
+          const orig = list[0];
+          const rev = list[list.length - 1];
+          const revDiff = toINR(rev.revenue, rev.unit) - toINR(orig.revenue, orig.unit);
+          const profDiff = toINR(rev.profit, rev.unit) - toINR(orig.profit, orig.unit);
+          issues.push({
+            severity: 'warning',
+            id: `${orig.id} → ${rev.id}`,
+            title: `Revised accounts for FY ${fy}`,
+            detail: `Two filings exist for FY ${fy}. Revised (${rev.id}) adjusted revenue by ${formatINR(revDiff, 'lakhs', true)} and profit by ${formatINR(profDiff, 'lakhs', true)}.`,
+            handled: `Used the latest revised filing (${rev.id}) in charts and KPIs while noting the superseded original.`
+          });
+          resolvedAccounts[fy] = { ...rev, superseded: orig };
+        } else {
+          resolvedAccounts[fy] = list[0];
+        }
+      });
+
+      // 5. Build complete FY sequence & detect missing FYs
+      const fyYears = Object.keys(resolvedAccounts).map(fyStartYear).filter(Boolean).sort((a, b) => a - b);
+      const fullFYSeries = [];
+      let hasSuspectedTypo = false;
+
+      if (fyYears.length > 0) {
+        const minY = fyYears[0];
+        const maxY = fyYears[fyYears.length - 1];
+        for (let y = minY; y <= maxY; y++) {
+          const fy = `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+          const rec = resolvedAccounts[fy];
+          if (!rec) {
+            issues.push({
+              severity: 'critical',
+              id: 'Missing',
+              title: `Missing accounts for FY ${fy}`,
+              detail: `No Accounts filing was submitted between FY ${y - 1}-${String(y % 100).padStart(2, '0')} and FY ${y + 1}-${String((y + 2) % 100).padStart(2, '0')}.`,
+              handled: 'Shown as an explicit dashed gap on the chart and timeline instead of hiding or inventing numbers.'
+            });
+            fullFYSeries.push({ fy, missing: true, revINR: null, profINR: null });
+          } else {
+            fullFYSeries.push({
+              fy,
+              missing: false,
+              record: rec,
+              rawRevINR: toINR(rec.revenue, rec.unit),
+              rawProfINR: toINR(rec.profit, rec.unit),
+              revINR: toINR(rec.revenue, rec.unit),
+              profINR: toINR(rec.profit, rec.unit),
+              unitSuspect: false
+            });
+          }
+        }
+      }
+
+      // 6. Detect sudden ~100x unit drop (e.g., Lakhs typed instead of Crores)
+      for (let i = 1; i < fullFYSeries.length - 1; i++) {
+        const prev = fullFYSeries[i - 1];
+        const curr = fullFYSeries[i];
+        const next = fullFYSeries[i + 1];
+        if (!prev.missing && !curr.missing && !next.missing && curr.record.unit === 'lakhs') {
+          if (curr.rawRevINR * 20 < prev.rawRevINR && curr.rawRevINR * 20 < next.rawRevINR) {
+            curr.unitSuspect = true;
+            hasSuspectedTypo = true;
+            issues.push({
+              severity: 'critical',
+              id: curr.record.id,
+              title: `Probable unit typo in FY ${curr.fy}`,
+              detail: `Reported as ₹${curr.record.revenue} lakhs between ${formatINR(prev.rawRevINR, 'crores')} and ${formatINR(next.rawRevINR, 'crores')} (~100x drop).`,
+              handled: 'Added a toggle above the chart so readers can compare raw reported figures vs. assumed crores.'
+            });
+            if (fixSuspectedUnitTypo) {
+              curr.revINR = curr.rawRevINR * 100;
+              curr.profINR = curr.rawProfINR * 100;
+            }
+          }
+        }
+      }
+
+      // 7. Annual return gaps
+      const arYears = new Set(deduped.filter(f => f.form === 'Annual return' && f.financial_year).map(f => f.financial_year));
+      const missingAR = fullFYSeries.filter(s => !arYears.has(s.fy)).map(s => s.fy);
+      if (missingAR.length > 0 && fullFYSeries.length > 0) {
+        issues.push({
+          severity: 'info',
+          id: 'Compliance',
+          title: `Missing annual returns (${missingAR.length} years)`,
+          detail: `No Annual return filing found for FY ${missingAR.join(', ')}.`,
+          handled: 'Noted for compliance visibility; shareholder count reflects the latest available return.'
+        });
+      }
+
+      // 8. Directors & Shareholders
+      const directors = new Set();
+      let initialCapital = null;
+      let latestShareholders = null;
+      let incorporationDate = null;
+
+      deduped
+        .slice()
+        .sort((a, b) => a.filed_iso.localeCompare(b.filed_iso))
+        .forEach(f => {
+          if (f.form === 'Incorporation') {
+            incorporationDate = f.filed_iso;
+            initialCapital = f.capital_inr;
+            (f.directors || []).forEach(d => directors.add(d));
+          }
+          if (f.form === 'Director joined' && f.name) directors.add(f.name);
+          if (f.form === 'Director left' && f.name) directors.delete(f.name);
+          if (f.form === 'Annual return' && typeof f.shareholders === 'number') latestShareholders = f.shareholders;
+        });
+
+      return {
+        company: rawData.company || 'Unnamed Company',
+        note: rawData.note || '',
+        rawCount: filings.length,
+        deduped,
+        fullFYSeries,
+        issues,
+        hasSuspectedTypo,
+        directors: Array.from(directors),
+        initialCapital,
+        latestShareholders,
+        incorporationDate
+      };
+    }
+
+    // --- UI Rendering ---
+    function showState(type, title, message) {
+      document.getElementById('dashboard').classList.add('hidden');
+      const banner = document.getElementById('stateBanner');
+      const icon = document.getElementById('stateIcon');
+      banner.classList.remove('hidden');
+      document.getElementById('stateTitle').textContent = title;
+      document.getElementById('stateMessage').textContent = message;
+      if (type === 'error') {
+        icon.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl bg-red-100 text-red-700';
+        icon.textContent = '!';
+      } else {
+        icon.className = 'w-12 h-12 rounded-full mx-auto flex items-center justify-center text-xl bg-slate-200 text-slate-700';
+        icon.textContent = '∅';
+      }
+    }
+
+    function renderAll() {
+      if (!currentData || typeof currentData !== 'object') {
+        showState('error', 'Invalid data format', 'Expected a JSON object with a "company" name and a "filings" array.');
+        return;
+      }
+      if (!Array.isArray(currentData.filings) || currentData.filings.length === 0) {
+        showState('empty', 'No filings found', 'This JSON contains zero filings. Add at least one filing or restore the sample dataset to view a company story.');
+        return;
+      }
+
+      document.getElementById('stateBanner').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+
+      const fixTypo = document.getElementById('fixTypoToggle').checked;
+      const model = analyzeFilings(currentData, fixTypo);
+
+      // Header
+      document.getElementById('companyName').textContent = model.company;
+      document.getElementById('incorporatedBadge').textContent = model.incorporationDate
+        ? `Inc. ${formatShortDate(model.incorporationDate)}`
+        : 'Incorporation date N/A';
+      document.getElementById('syntheticNote').classList.toggle('hidden', !model.note);
+      document.getElementById('activeDirectors').textContent = model.directors.length ? model.directors.join(', ') : '—';
+      document.getElementById('latestShareholders').textContent = model.latestShareholders ?? '—';
+      document.getElementById('initialCapital').textContent = model.initialCapital ? formatINR(model.initialCapital, 'lakhs') : '—';
+      document.getElementById('totalFilings').textContent = model.rawCount;
+
+      // Latest financial year with data
+      const validYears = model.fullFYSeries.filter(s => !s.missing);
+      const firstFY = validYears[0];
+      const latestFY = validYears[validYears.length - 1];
+
+      if (latestFY) {
+        const margin = latestFY.revINR ? (latestFY.profINR / latestFY.revINR) * 100 : 0;
+        document.getElementById('kpiRevenue').textContent = formatINR(latestFY.revINR, displayUnit);
+        document.getElementById('kpiRevenueSub').textContent = `FY ${latestFY.fy}`;
+        document.getElementById('kpiProfit').textContent = formatINR(latestFY.profINR, displayUnit);
+        document.getElementById('kpiProfit').className = `text-xl sm:text-2xl font-bold mt-1 ${latestFY.profINR < 0 ? 'text-red-600' : 'text-emerald-700'}`;
+        document.getElementById('kpiProfitSub').textContent = `FY ${latestFY.fy}`;
+        document.getElementById('kpiMargin').textContent = `${margin.toFixed(1)}%`;
+        document.getElementById('kpiMarginSub').textContent = latestFY.profINR >= 0 ? 'Profitable' : 'Net loss';
+      } else {
+        ['kpiRevenue', 'kpiProfit', 'kpiMargin'].forEach(id => document.getElementById(id).textContent = '—');
+      }
+      document.getElementById('kpiIssues').textContent = model.issues.length;
+      document.getElementById('issueCountBadge').textContent = `${model.issues.length} found`;
+
+      // Executive 1-minute plain English story
+      if (firstFY && latestFY) {
+        const growthX = firstFY.revINR > 0 ? (latestFY.revINR / firstFY.revINR).toFixed(1) : null;
+        document.getElementById('executiveStory').textContent =
+          `Since incorporation in ${model.incorporationDate ? model.incorporationDate.slice(0, 4) : 'early years'}, ` +
+          `${model.company} grew revenue from ${formatINR(firstFY.revINR, 'lakhs')} in FY ${firstFY.fy} ` +
+          `to ${formatINR(latestFY.revINR, displayUnit)} in FY ${latestFY.fy}` +
+          (growthX ? ` (${growthX}× growth)` : '') +
+          `, swinging from an initial ${firstFY.profINR < 0 ? 'loss' : 'profit'} of ${formatINR(firstFY.profINR, 'lakhs')} ` +
+          `to ${formatINR(latestFY.profINR, displayUnit)} in net profit. ` +
+          `Our parser flagged ${model.issues.length} data quality issue${model.issues.length === 1 ? '' : 's'} below so you don't get misled by raw filings.`;
+      } else {
+        document.getElementById('executiveStory').textContent =
+          `Parsed ${model.rawCount} filings for ${model.company}. Review the timeline and data audit below for details.`;
+      }
+
+      // Show/hide FY 2023-24 unit toggle
+      document.getElementById('typoToggleWrap').classList.toggle('hidden', !model.hasSuspectedTypo);
+
+      // Render Chart
+      renderChart(model, fixTypo);
+
+      // Render Issues
+      renderIssues(model.issues);
+
+      // Render Timeline
+      renderTimeline(model);
+
+      // Render Raw Table (capped at 100 rows for smooth DOM on stress test)
+      renderRawTable(model.deduped);
+    }
+
+    function renderChart(model, fixTypo) {
+      const ctx = document.getElementById('financialChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      const divisor = displayUnit === 'crores' ? 1e7 : 1e5;
+      const unitLabel = displayUnit === 'crores' ? '₹ Cr' : '₹ L';
+
+      const labels = model.fullFYSeries.map(s => s.missing ? `${s.fy} (Missing)` : s.fy);
+      const revData = model.fullFYSeries.map(s => s.missing ? null : Number((s.revINR / divisor).toFixed(2)));
+      const profData = model.fullFYSeries.map(s => s.missing ? null : Number((s.profINR / divisor).toFixed(2)));
+
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `Revenue (${unitLabel})`,
+              data: revData,
+              backgroundColor: 'rgba(15, 23, 42, 0.85)',
+              borderRadius: 6,
+              maxBarThickness: 42
+            },
+            {
+              label: `Net Profit (${unitLabel})`,
+              data: profData,
+              backgroundColor: profData.map(v => (v !== null && v < 0 ? 'rgba(220, 38, 38, 0.8)' : 'rgba(5, 150, 105, 0.82)')),
+              borderRadius: 6,
+              maxBarThickness: 42
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 12, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  if (ctx.raw === null) return `${ctx.dataset.label}: Missing filing`;
+                  return `${ctx.dataset.label}: ${ctx.raw < 0 ? '-' : ''}₹${Math.abs(ctx.raw).toFixed(2)} ${displayUnit === 'crores' ? 'Cr' : 'L'}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 11 },
+                callback: v => `₹${v}`
+              }
+            }
+          }
+        }
+      });
+
+      document.getElementById('chartCaption').textContent = model.hasSuspectedTypo
+        ? (fixTypo
+            ? 'Showing FY 2023-24 adjusted from "lakhs" to "crores" for trend readability. Uncheck the toggle above to inspect the raw reported spike/drop.'
+            : 'Showing raw reported units. Notice the sudden apparent drop in FY 2023-24 due to a likely "lakhs" vs "crores" unit typo.')
+        : `All monetary values are normalized to ${unitLabel}.`;
+    }
+
+    function renderIssues(issues) {
+      const container = document.getElementById('issuesList');
+      if (issues.length === 0) {
+        container.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">No anomalies detected in this dataset.</div>`;
+        return;
+      }
+      const styles = {
+        critical: 'bg-red-50 border-red-200 text-red-900',
+        warning: 'bg-amber-50 border-amber-200 text-amber-900',
+        info: 'bg-slate-50 border-slate-200 text-slate-800'
+      };
+      const badgeStyles = {
+        critical: 'bg-red-100 text-red-800',
+        warning: 'bg-amber-100 text-amber-800',
+        info: 'bg-slate-200 text-slate-700'
+      };
+      container.innerHTML = issues.map(item => `
+        <div class="p-3.5 rounded-xl border ${styles[item.severity]} space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold">${escapeHtml(item.title)}</span>
+            <span class="badge ${badgeStyles[item.severity]}">${escapeHtml(item.id)}</span>
+          </div>
+          <p class="text-xs opacity-90">${escapeHtml(item.detail)}</p>
+          <p class="text-[11px] font-medium opacity-80">Handled: ${escapeHtml(item.handled)}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderTimeline(model) {
+      const container = document.getElementById('timelineContainer');
+      const events = [];
+
+      model.fullFYSeries.forEach(item => {
+        if (item.missing) {
+          events.push({
+            sortKey: `${fyStartYear(item.fy) + 1}-03-31`,
+            dot: 'bg-red-500',
+            title: `FY ${item.fy} — Filing Missing`,
+            date: 'Gap detected',
+            body: 'No Accounts filing found for this financial year. Displayed as a blank gap rather than estimating values.',
+            badge: 'Missing Data',
+            badgeClass: 'bg-red-100 text-red-800'
+          });
+        } else {
+          const r = item.record;
+          const note = r.superseded ? ` (Revised; replaces ${r.superseded.id})` : '';
+          events.push({
+            sortKey: r.filed_iso,
+            dot: item.profINR < 0 ? 'bg-amber-500' : 'bg-emerald-600',
+            title: `FY ${item.fy} Financials${note}`,
+            date: `Filed ${formatShortDate(r.filed_iso)} • ${r.id}`,
+            body: `Revenue ${formatINR(item.revINR, displayUnit)} • Net Profit ${formatINR(item.profINR, displayUnit)}`,
+            badge: item.unitSuspect ? 'Unit Suspect' : (r.note ? r.note : 'Accounts'),
+            badgeClass: item.unitSuspect ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700'
+          });
+        }
+      });
+
+      // Corporate events
+      model.deduped.filter(f => f.form !== 'Accounts').forEach(f => {
+        let body = '';
+        let dot = 'bg-slate-900';
+        if (f.form === 'Incorporation') {
+          body = `Founded with initial capital of ${formatINR(f.capital_inr, 'lakhs')}. Initial directors: ${(f.directors || []).join(', ')}.`;
+        } else if (f.form === 'Share allotment') {
+          body = `Issued ${(f.shares || 0).toLocaleString('en-IN')} shares, raising ${formatINR(f.raised_inr, 'lakhs')}.`;
+        } else if (f.form === 'Loan registered') {
+          body = `Registered loan of ${formatINR(f.amount_inr, 'crores')} from ${f.lender || 'lender'}.`;
+          dot = 'bg-blue-600';
+        } else if (f.form === 'Loan repaid') {
+          body = `Repaid loan of ${formatINR(f.amount_inr, 'crores')} to ${f.lender || 'lender'} (check filing date anomaly).`;
+          dot = 'bg-red-500';
+        } else if (f.form === 'Director left') {
+          body = `${f.name || 'Director'} resigned from the board.`;
+          dot = 'bg-amber-600';
+        } else if (f.form === 'Director joined') {
+          body = `${f.name || 'Director'} joined the board.`;
+          dot = 'bg-emerald-600';
+        } else if (f.form === 'Annual return') {
+          body = `FY ${f.financial_year}: ${f.shareholders ?? 'N/A'} shareholders reported.`;
+          dot = 'bg-slate-400';
+        }
+        events.push({
+          sortKey: f.filed_iso,
+          dot,
+          title: f.form,
+          date: `Filed ${formatShortDate(f.filed_iso)} • ${f.id || '—'}`,
+          body,
+          badge: f.financial_year ? `FY ${f.financial_year}` : 'Event',
+          badgeClass: 'bg-slate-100 text-slate-600'
+        });
+      });
+
+      events.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+
+      const maxDisplay = 60;
+      const sliced = events.slice(0, maxDisplay);
+      container.innerHTML = sliced.map(e => `
+        <div class="relative">
+          <span class="absolute -left-[26px] top-1.5 w-3 h-3 rounded-full ring-4 ring-white ${e.dot}"></span>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm font-semibold text-slate-900">${escapeHtml(e.title)}</div>
+              <span class="badge ${e.badgeClass}">${escapeHtml(e.badge)}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(e.date)}</div>
+            <p class="text-xs text-slate-700 mt-1">${escapeHtml(e.body)}</p>
+          </div>
+        </div>
+      `).join('') + (events.length > maxDisplay
+        ? `<div class="text-xs text-slate-500 italic pt-1">Showing first ${maxDisplay} of ${events.length} timeline events for fast performance.</div>`
+        : '');
+    }
+
+    function renderRawTable(deduped) {
+      const cap = 100;
+      const rows = deduped.slice(0, cap);
+      document.getElementById('rawTableBody').innerHTML = rows.map(f => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(f.id || '—')}</td>
+          <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(f.form || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(f.filed || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(f.financial_year || '—')}</td>
+          <td class="px-3 py-2 text-slate-600 max-w-[240px] truncate">${escapeHtml(f.revenue !== undefined ? `Rev: ${f.revenue} ${f.unit || ''}, Profit: ${f.profit}` : (f.name || f.lender || (f.shareholders ? `${f.shareholders} shareholders` : (f.note || '—'))))}</td>
+        </tr>
+      `).join('');
+      document.getElementById('rawTableNote').textContent = deduped.length > cap
+        ? `Displaying first ${cap} of ${deduped.length} deduplicated filings to keep scrolling smooth.`
+        : `Showing all ${deduped.length} deduplicated filings.`;
+    }
+
+    // --- Controls ---
+    function setDisplayUnit(u) {
+      displayUnit = u;
+      document.getElementById('unitLakhsBtn').className = u === 'lakhs'
+        ? 'px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      document.getElementById('unitCroresBtn').className = u === 'crores'
+        ? 'px-2.5 py-1 rounded-md bg-white shadow-sm text-slate-900'
+        : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      renderAll();
+    }
+
+    function toggleRawTable() {
+      const wrap = document.getElementById('rawTableWrap');
+      const btn = document.getElementById('toggleRawTableBtn');
+      const isHidden = wrap.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Show Raw Table' : 'Hide Raw Table';
+    }
+
+    document.getElementById('toggleTesterBtn').addEventListener('click', () => {
+      document.getElementById('testerDrawer').classList.toggle('hidden');
+    });
+
+    function applyCustomJson() {
+      const raw = document.getElementById('jsonInput').value.trim();
+      if (!raw) {
+        showState('empty', 'Empty input', 'You submitted blank text. Paste valid JSON filings or restore the default dataset.');
+        return;
+      }
+      try {
+        currentData = JSON.parse(raw);
+        renderAll();
+      } catch (err) {
+        showState('error', 'Malformed JSON', `Could not parse your JSON (${err.message}). Check for missing commas, quotes, or brackets.`);
+      }
+    }
+
+    function loadPreset(type) {
+      const input = document.getElementById('jsonInput');
+      if (type === 'default') {
+        currentData = structuredClone(DEFAULT_DATA);
+        input.value = JSON.stringify(DEFAULT_DATA, null, 2);
+        renderAll();
+      } else if (type === 'empty') {
+        const emptyObj = { company: "Empty Corp Pvt Ltd", filings: [] };
+        currentData = emptyObj;
+        input.value = JSON.stringify(emptyObj, null, 2);
+        renderAll();
+      } else if (type === 'invalid') {
+        input.value = '{ "company": "Broken JSON Ltd", "filings": [ { "id": "1" } ';
+        applyCustomJson();
+      } else if (type === 'large') {
+        const bigFilings = [...DEFAULT_DATA.filings];
+        for (let i = 1; i <= 500; i++) {
+          bigFilings.push({
+            id: `BULK-${i}`,
+            form: i % 2 === 0 ? "Annual return" : "Share allotment",
+            filed: `2025-01-${String((i % 28) + 1).padStart(2, '0')}`,
+            financial_year: "2024-25",
+            shareholders: 5 + (i % 10),
+            shares: 100,
+            raised_inr: 50000
+          });
+        }
+        currentData = {
+          company: "Stress Test Holdings Private Limited (Very Long Company Name Example For Responsive Wrapping Verification)",
+          filings: bigFilings
+        };
+        input.value = JSON.stringify(currentData).slice(0, 1200) + '... (truncated in editor preview)';
+        renderAll();
+      }
+    }
+
+    document.getElementById('fileUpload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('jsonInput').value = ev.target.result;
+        applyCustomJson();
+      };
+      reader.readAsText(file);
+    });
+
+    // Init
+    document.getElementById('jsonInput').value = JSON.stringify(DEFAULT_DATA, null, 2);
+    renderAll();
+  </script>
+</body>
+</html>
